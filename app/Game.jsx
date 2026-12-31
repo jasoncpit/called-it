@@ -23,7 +23,8 @@ import {
 import confetti from "canvas-confetti";
 import { pool, key, grid, draft, shuffle, score, demoBots } from "../lib/game";
 import icons from "../lib/icons.json";
-function Star() {
+import Intro from "./Intro";
+export function Star() {
   return (
     <svg viewBox="0 0 100 100" className="star" aria-hidden>
       <g stroke="#211832" strokeWidth="5" strokeLinejoin="round" fill="#ffdb39">
@@ -95,6 +96,7 @@ export default function Game({ auth, online = false }) {
     [busy, B] = state(false),
     [session, H] = state(null),
     [final, Z] = state(false);
+  const [intro, setIntro] = state(true);
   const store = online ? "called-online" : "called-demo";
   function show(m, t = "") {
     D(m);
@@ -182,6 +184,11 @@ export default function Game({ auth, online = false }) {
   }
   useEffect(() => {
     try {
+      if (
+        localStorage.getItem(store + "-seen") ||
+        /[?&](card|standings)=/.test(location.search)
+      )
+        setIntro(false);
       let a = JSON.parse(localStorage.getItem(store));
       if (a) {
         M(a.me);
@@ -207,7 +214,7 @@ export default function Game({ auth, online = false }) {
     return () => window.removeEventListener("keydown", listener);
   }, []);
   useEffect(() => {
-    if (ready)
+    if (ready && !intro)
       try {
         localStorage.setItem(
           store,
@@ -228,7 +235,7 @@ export default function Game({ auth, online = false }) {
       } catch {
         F("Storage unavailable. Changes last for this session only.");
       }
-  }, [me, others, ready, month]);
+  }, [me, others, ready, month, intro]);
   function lock() {
     task(async () => {
       let c = { ...me, name: input.trim(), locked: true };
@@ -245,6 +252,29 @@ export default function Game({ auth, online = false }) {
     show("final");
     pop();
   };
+  if (intro)
+    return (
+      <Intro
+        online={online}
+        Star={Star}
+        finish={(name, pick) => {
+          if (pick && !me.locked) {
+            let a = Array(24).fill(null);
+            if (pick !== "write") a[0] = pick;
+            M({ ...me, items: a, name: name.trim() || "Player" });
+            if (pick === "write") {
+              S(0);
+              E("🚀");
+              show("edit");
+            }
+          }
+          try {
+            localStorage.setItem(store + "-seen", "1");
+          } catch {}
+          setIntro(false);
+        }}
+      />
+    );
   const share =
     online && card.locked
       ? location.origin + "/?card=" + card.id

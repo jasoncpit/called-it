@@ -7,8 +7,11 @@ const b = await chromium.launch({
 });
 const p = await b.newPage({ viewport: { width: 1280, height: 960 } });
 const errors = [];
-p.on("pageerror", error => errors.push(error.message));
+p.on("pageerror", (error) => errors.push(error.message));
 await p.goto(process.argv[2] || "file://" + process.cwd() + "/Called-It.html");
+await p.getByText("Let’s play", { exact: true }).click();
+await p.fill("input", "Jason");
+await p.locator(".pick .rank").first().click();
 await p.waitForSelector(".board");
 await p.waitForTimeout(450);
 await p.screenshot({ path: "/tmp/board.png" });
