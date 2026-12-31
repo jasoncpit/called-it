@@ -88,3 +88,57 @@ test("tier endpoint validates the decision model response and returns no estimat
     else process.env.OPENROUTER_API_KEY = old;
   }
 });
+test("Flash-Lite falls back to Luna once for errors, timeouts and invalid ratings", async (t) => {
+  const names = ["OPENROUTER_API_KEY", "TIER_MODEL", "TIER_FALLBACK_MODEL"];
+  const saved = names.map((k) => process.env[k]);
+  t.after(() =>
+    names.forEach((k, i) => {
+      if (saved[i] === undefined) delete process.env[k];
+      else process.env[k] = saved[i];
+    }),
+  );
+  process.env.OPENROUTER_API_KEY = "mock";
+  delete process.env.TIER_MODEL;
+  delete process.env.TIER_FALLBACK_MODEL;
+  const models = [];
+  const response = (tier) =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ tier, reason: "A plausible result." }),
+          },
+        },
+      ],
+    });
+  const request = (text) =>
+    POST(
+      new Request("http://localhost/api/tier", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      }),
+    );
+  let failure;
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const { model, reasoning } = JSON.parse(opts.body);
+    models.push([model, reasoning?.effort]);
+    if (model === "openai/gpt-6-luna") return response("Bold");
+    if (failure === "timeout")
+      throw new DOMException("Timeout", "TimeoutError");
+    return failure === "invalid"
+      ? response("Unknown")
+      : new Response(null, { status: 503 });
+  });
+  for (failure of ["timeout", "invalid", "unavailable"]) {
+    const text = "Fallback test " + failure;
+    assert.equal((await (await request(text)).json()).tier, "Bold");
+    await request(text);
+    assert.deepEqual(models.splice(0), [
+      ["google/gemini-2.5-flash-lite", undefined],
+      ["openai/gpt-6-luna", "none"],
+    ]);
+  }
+  process.env.TIER_MODEL = "openai/gpt-6-luna";
+  await request("single Luna call");
+  assert.equal(models.length, 1);
+});

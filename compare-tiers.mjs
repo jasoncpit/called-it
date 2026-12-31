@@ -2,6 +2,8 @@
 import { POST } from "./app/api/tier/route.js";
 if (!process.env.OPENROUTER_API_KEY)
   throw Error("Set OPENROUTER_API_KEY for the live comparison");
+// Keep failed primary calls from being scored as successful fallback calls.
+process.env.TIER_FALLBACK_MODEL = "";
 const samples = [
   ["Safe", "Apple refreshes its iPhone lineup"],
   ["Safe", "At least one tropical storm forms in the Atlantic"],
