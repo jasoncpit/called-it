@@ -1,3 +1,4 @@
+import { Gallery, Reviews } from "./Discover";
 import Risk from "./Risk";
 import { Editor, Mix, classify } from "./Bet";
 import { motion, MotionConfig } from "motion/react";
@@ -88,7 +89,7 @@ function Robot({ i }) {
 const blank = () => ({ name: "Jason", items: draft(), id: "me" });
 const pop = () =>
   confetti({ particleCount: 120, spread: 90, disableForReducedMotion: true });
-const nav = ["My card", "Leaderboard", "Explore"];
+const nav = ["My card", "Leaderboard", "Explore", "Reviews"];
 export default function Game({ online = false }) {
   const [me, M] = state(() =>
       online
@@ -235,7 +236,16 @@ export default function Game({ online = false }) {
           null,
           new URLSearchParams(location.hash.slice(1)).get("invite"),
         );
-        if (new URLSearchParams(location.search).has("standings")) P(1);
+        const query = new URLSearchParams(location.search);
+        if (query.has("standings")) P(1);
+        if (query.has("explore")) {
+          P(2);
+          setIntro(false);
+        }
+        if (query.has("reviews")) {
+          P(3);
+          setIntro(false);
+        }
         V(new URLSearchParams(location.search).get("card"));
       });
     const listener = (e) => {
@@ -315,7 +325,7 @@ export default function Game({ online = false }) {
   if (!allowed)
     return (
       <Visitors
-        {...{ ranks, view, V, err, busy, final, award, results }}
+        {...{ ranks, view, V, err, busy, final, award, results, page, P }}
         enter={(code) => task(() => sync(null, code))}
       />
     );
@@ -360,8 +370,8 @@ export default function Game({ online = false }) {
             Called It!
           </button>
           <nav>
-            {nav.map((t, i) => {
-              let Tag = [Grid3X3, Trophy, Compass][i];
+            {nav.slice(0, online ? 4 : 3).map((t, i) => {
+              let Tag = [Grid3X3, Trophy, Compass, CalendarDays][i];
               return (
                 <button
                   key={t}
@@ -403,11 +413,13 @@ export default function Game({ online = false }) {
                 ? "10 points per hit. 50 more for every bingo."
                 : page === 2
                   ? "See what others picked and borrow a prediction."
-                  : edit
-                    ? "Tap a square to add or edit a prediction."
-                    : own
-                      ? "Your card is locked. Tap a square for its verdict."
-                      : "Tap a prediction to see details or borrow it."}
+                  : page === 3
+                    ? "Monthly decisions, reasoning and evidence."
+                    : edit
+                      ? "Tap a square to add or edit a prediction."
+                      : own
+                        ? "Your card is locked. Tap a square for its verdict."
+                        : "Tap a prediction to see details or borrow it."}
             </p>
           </div>
           {!page && (
@@ -443,7 +455,7 @@ export default function Game({ online = false }) {
           )}
         </div>
         {err && !modal && <p role="alert">{err}</p>}
-        <div className="layout">
+        <div className={page >= 2 ? "wideGallery" : "layout"}>
           <section>
             {!page ? (
               <>
@@ -604,152 +616,119 @@ export default function Game({ online = false }) {
                   </button>
                 )}
               </div>
+            ) : page === 2 ? (
+              <Gallery cards={all} {...{ results, me, put, used }} />
             ) : (
-              <div className="box list">
-                {[
-                  ...new Map(
-                    [
-                      ...markets,
-                      ...all.flatMap((c) => c.items),
-                      ...pool,
-                      ...markets,
-                    ].map((x) => [key(x.text), x]),
-                  ).values(),
-                ].map((x) => (
-                  <button
-                    key={x.text}
-                    className="rank"
-                    disabled={me.locked || used(x) || !me.items.includes(null)}
-                    onClick={() => put(me.items.indexOf(null), x)}
-                  >
-                    <Icon s={x.icon} />
-                    <div>
-                      {x.text}
-                      {x.field && (
-                        <small>{x.field} · Inspired by Polymarket</small>
-                      )}
-                      <small>
-                        {
-                          all.filter((c) =>
-                            c.items.some((y) => key(y.text) === key(x.text)),
-                          ).length
-                        }{" "}
-                        players
-                      </small>
-                    </div>
-                    {used(x) ? (
-                      <Check />
-                    ) : !me.locked && me.items.includes(null) ? (
-                      <Plus />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
+              <Reviews cards={all} />
             )}
           </section>
-          <aside>
-            <article className="box progress">
-              <div className="between">
-                <h2>{edit ? "Card progress" : card.name}</h2>
-                <b>{edit ? count + " / 24" : points + " pts"}</b>
-              </div>
-              <Mix items={items} />
-              <div className="track">
-                <div style={{ width: ((edit ? count : n) / 24) * 100 + "%" }} />
-              </div>
-              <p>
-                {edit
-                  ? count === 24
-                    ? "All set. Ready to lock it in?"
-                    : 24 - count + " more to go!"
-                  : n + " correct · " + wins.length + " bingos"}
-              </p>
-              {edit ? (
-                <button
-                  className="btn purple"
-                  onClick={() =>
-                    count < 24
-                      ? (go(), open(items.indexOf(null)))
-                      : show("lock", me.name === "Player" ? "" : me.name)
-                  }
-                >
-                  {count === 24 ? (
-                    <>
-                      <LockKeyhole />
-                      Lock in card
-                    </>
-                  ) : (
-                    <>
-                      <Plus />
-                      Add prediction
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  className="btn purple"
-                  onClick={() => (final ? finale() : own ? go(1) : go())}
-                >
-                  {final
-                    ? "Reveal champion"
-                    : own
-                      ? "Leaderboard"
-                      : "Back to my card"}
-                  <ArrowRight />
-                </button>
-              )}
-              <div className="deadline">
-                <CalendarDays />
-                Cards lock 7 Jan 2027, 23:59 UTC
-              </div>
-            </article>
-            <article className="box rivals">
-              <h2>
-                <Bot />
-                AI rivals
-              </h2>
-              <p>
-                {online
-                  ? "Meet the competition."
-                  : "Can you beat the bots? Sample cards."}
-              </p>
-              {bots.map((x, i) => (
-                <button key={x.id} onClick={() => go(0, x.id)}>
-                  <Robot i={i} />
-                  {x.name}
-                  <ChevronRight />
-                </button>
-              ))}
-              {!bots.length && <small>Waiting for model submissions</small>}
-            </article>
-            {!online && (
-              <article className="box demo">
-                <h2>Season simulator</h2>
+          {page < 2 && (
+            <aside>
+              <article className="box progress">
+                <div className="between">
+                  <h2>{edit ? "Card progress" : card.name}</h2>
+                  <b>{edit ? count + " / 24" : points + " pts"}</b>
+                </div>
+                <Mix items={items} />
+                <div className="track">
+                  <div
+                    style={{ width: ((edit ? count : n) / 24) * 100 + "%" }}
+                  />
+                </div>
                 <p>
-                  {month
-                    ? "Month " + month + " of 12 • Fictional results"
-                    : "Try a year of fictional results."}
+                  {edit
+                    ? count === 24
+                      ? "All set. Ready to lock it in?"
+                      : 24 - count + " more to go!"
+                    : n + " correct · " + wins.length + " bingos"}
                 </p>
-                <div className="row">
+                {edit ? (
                   <button
-                    className="btn"
-                    onClick={() => simulate(month === 12 ? 0 : month + 1)}
+                    className="btn purple"
+                    onClick={() =>
+                      count < 24
+                        ? (go(), open(items.indexOf(null)))
+                        : show("lock", me.name === "Player" ? "" : me.name)
+                    }
                   >
-                    {month === 12 ? "Rewind" : "Next month"}
+                    {count === 24 ? (
+                      <>
+                        <LockKeyhole />
+                        Lock in card
+                      </>
+                    ) : (
+                      <>
+                        <Plus />
+                        Add prediction
+                      </>
+                    )}
                   </button>
+                ) : (
                   <button
-                    className="btn yellow"
-                    onClick={() => {
-                      simulate(12);
-                      finale();
-                    }}
+                    className="btn purple"
+                    onClick={() => (final ? finale() : own ? go(1) : go())}
                   >
-                    Finale
+                    {final
+                      ? "Reveal champion"
+                      : own
+                        ? "Leaderboard"
+                        : "Back to my card"}
+                    <ArrowRight />
                   </button>
+                )}
+                <div className="deadline">
+                  <CalendarDays />
+                  Cards lock 7 Jan 2027, 23:59 UTC
                 </div>
               </article>
-            )}
-          </aside>
+              <article className="box rivals">
+                <h2>
+                  <Bot />
+                  AI rivals
+                </h2>
+                <p>
+                  {online
+                    ? "Meet the competition."
+                    : "Can you beat the bots? Sample cards."}
+                </p>
+                {bots.map((x, i) => (
+                  <button key={x.id} onClick={() => go(0, x.id)}>
+                    <Robot i={i} />
+                    {x.name}
+                    <ChevronRight />
+                  </button>
+                ))}
+                {!bots.length && <small>Waiting for model submissions</small>}
+              </article>
+              {!online && (
+                <article className="box demo">
+                  <h2>Season simulator</h2>
+                  <p>
+                    {month
+                      ? "Month " + month + " of 12 • Fictional results"
+                      : "Try a year of fictional results."}
+                  </p>
+                  <div className="row">
+                    <button
+                      className="btn"
+                      onClick={() => simulate(month === 12 ? 0 : month + 1)}
+                    >
+                      {month === 12 ? "Rewind" : "Next month"}
+                    </button>
+                    <button
+                      className="btn yellow"
+                      onClick={() => {
+                        simulate(12);
+                        finale();
+                      }}
+                    >
+                      Finale
+                    </button>
+                  </div>
+                </article>
+              )}
+            </aside>
+          )}
         </div>
         <footer>
           Called It! · 2027 &nbsp; / &nbsp; Icons by{" "}

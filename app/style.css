@@ -1207,3 +1207,55 @@ header {
 .riskRow>:not(:first-child){width:16%;text-align:center}
 .riskRow small{display:block}
 .riskRow:hover{background:#fff9db}
+.spectate{justify-content:center;order:initial;gap:4px}
+.guestExplore{padding-block:24px}
+.guestExplore h1{margin:24px 0}
+.discover{padding-bottom:32px;container-type:inline-size}
+.toolbox,.finder,.chips,.edition span,.edition .between>b,.pickBase,.pickBase summary,.receipt a{display:flex;align-items:center;gap:9px}
+.toolbox{flex-wrap:wrap}
+.finder,.discover select{border:2px solid var(--ink);border-radius:14px;padding:11px 14px;background:white;font:inherit;color:inherit;max-width:100%}
+.finder{flex:1 1 220px;min-width:0}
+.finder input{min-width:0;flex:1;border:none;outline:none;background:none;font-size:16px}
+.finder:focus-within{box-shadow:0 0 0 3px #b19aff}
+.chips{flex-wrap:wrap;margin:15px 0 20px;gap:5px}
+.chips button{border:2px solid transparent;padding:6px 12px;border-radius:30px;font-size:14px}
+.chips button[aria-pressed=true]{background:#ffdf51;border-color:var(--ink);box-shadow:1px 2px}
+.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pickCard{padding:16px;display:flex;flex-direction:column;overflow-wrap:anywhere;animation:popPick .32s backwards}
+@keyframes popPick{from{opacity:0;transform:translateY(10px) rotate(-1deg)}}
+.shade0{background:#fff7cf}.shade1{background:#eee7ff}.shade2{background:#dff9ed}.shade3{background:#ffe4ee}.shade4{background:#e0f3ff}
+.pickCard img{width:42px;height:42px;transform:rotate(-9deg);transition:transform .2s}
+.pickCard:hover img{transform:rotate(6deg) scale(1.1)}
+.stamp{display:inline-block;border:1.6px solid;border-radius:18px;background:var(--tone,#eee);font-size:13px;font-weight:1000;padding:3px 10px}
+.pickCard h3,.receipt h3{font:1000 20px/1.17 N;margin:17px 0 9px;letter-spacing:-.45px}
+.pickCard small,.receipt small{color:#554b68;font-size:13px}
+.pickBase{border-top:2px dashed #251e3938;padding-top:10px;margin-top:auto;justify-content:space-between;align-items:start}
+.pickCard>small{margin-bottom:18px}
+.pickBase button{border:2px solid;background:white;padding:5px;border-radius:50%}
+.pickBase summary{cursor:pointer;min-height:32px;font-weight:950}
+.pickBase details[open] svg{transform:rotate(180deg)}
+.pickBase p{margin:6px 0;font-size:14px}
+.more{margin:28px auto}
+.edition,.receipt,.waiting{padding:clamp(16px,4vw,32px);margin:0 0 25px}
+.edition{background:repeating-conic-gradient(#e4d8ff 0 25%,#eee6ff 0 50%) 0/48px 48px}
+.edition .between>b{font-weight:1000;letter-spacing:1px;font-size:13px}
+.edition h2{font:clamp(25px,5vw,43px)/1.15 "Archivo Black";margin:18px 0 8px;letter-spacing:-1.2px}
+.tally{display:grid;grid-template-columns:repeat(4,1fr);margin-top:24px;border-top:2px dashed;padding-top:19px;gap:6px}
+.tally div{background:#fff;border:1.5px solid;border-radius:12px;text-align:center;font-size:13px;padding:9px 2px}
+.tally b{display:block;font-size:22px}
+.waiting{text-align:center;background:#fffdf5}
+.waiting h2{justify-content:center;margin:10px}
+.waiting>svg{width:44px;height:44px;color:#7145ed}
+.waiting p{max-width:540px;margin:10px auto}
+.receipt{overflow-wrap:anywhere}
+.receipt .confirmed{background:#99edc5}.receipt .busted{background:#ffb0bd}.receipt .review{background:#ffe896}
+.receipt .prior{background:#f4efff;border-radius:13px;padding:12px;margin-top:16px}
+.receipt h4{margin:18px 0 6px;font-weight:1000}
+.receipt p{margin:5px 0}
+.receipt a{color:#552bb0;padding:6px 0;width:fit-content;max-width:100%}
+@container(max-width:900px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:680px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.pickCard{padding:12px}.pickCard h3{font-size:17px}.pickCard img{width:32px;height:32px}.chips button{font-size:13px;padding:5px 7px}.edition .between{flex-wrap:wrap;gap:8px}.tally div{font-size:11px}.stamp{font-size:12px;padding:3px 7px}}
+@container(max-width:320px){.gallery{grid-template-columns:1fr}}
+@media(max-width:1100px){nav{gap:3px}nav button{padding:7px;font-size:14px}}
+@media(max-width:620px){nav button{flex-direction:column;gap:2px;font-size:12px;padding:6px 5px;border-radius:13px}.spectate button{font-size:14px;padding:7px 10px}}
+@media(prefers-reduced-motion:reduce){.pickCard{animation:none}}

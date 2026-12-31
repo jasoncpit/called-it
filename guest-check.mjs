@@ -60,6 +60,70 @@ try {
     await page.locator(".risk").evaluate((e) => e.scrollWidth <= e.clientWidth),
     true,
   );
+  await click("Explore");
+  await page.locator(".pickCard").first().waitFor();
+  assert.equal(await page.locator(".pickCard").count(), 24);
+  assert.equal(
+    (await page.locator("body").innerText()).includes("Polymarket"),
+    false,
+  );
+  await page.locator(".chips").getByText("Wild", { exact: true }).click();
+  await page.locator(".pickCard").first().waitFor();
+  assert.equal(await page.locator(".stamp:not(.Wild)").count(), 0);
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "/tmp/explore.png" });
+  await page.route("**/api/evidence?*", async (route) => {
+    const first = mine.items[0].text.trim().toLowerCase().replace(/\s+/g, " ");
+    const january = route.request().url().endsWith("month=1");
+    await route.fulfill({
+      json: {
+        scheduled: january ? 1 : 0,
+        complete: january,
+        reviews: january
+          ? [
+              {
+                prediction: first,
+                reason: "Test evidence only",
+                checked: "2027-02-01",
+                status: "confirmed",
+                sources: [
+                  "https://example.org/evidence",
+                  "javascript:alert(1)",
+                ],
+                model: "Test referee",
+              },
+            ]
+          : [],
+      },
+    });
+  });
+  mine.items[0].rating = {
+    tier: "Bold",
+    reason: "Season rating rationale",
+    model: "Fixture",
+  };
+  await page.reload();
+  await page.getByText("Locked", { exact: true }).waitFor();
+  await click("Reviews");
+  await page.getByLabel("Review month").selectOption("1");
+  await page.getByText("Test evidence only").waitFor();
+  await page.locator(".prior").getByText("Bold").waitFor();
+  await page.waitForTimeout(350);
+  assert.equal(await page.locator(".receipt a").count(), 1);
+  assert.equal(
+    await page.locator(".receipt a").getAttribute("href"),
+    "https://example.org/evidence",
+  );
+  await page.screenshot({ path: "/tmp/reviews.png" });
+  await page.getByLabel("Review month").selectOption("2");
+  await page.locator(".waiting").waitFor();
+  assert.equal(await page.locator(".receipt").count(), 0);
   console.log("Guest flow passed");
 } finally {
   await browser.close();

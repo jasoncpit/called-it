@@ -1,7 +1,10 @@
+import { Gallery, Reviews } from "./Discover";
 import Risk from "./Risk";
 import React from "react";
 import { key } from "../lib/game";
 export default function Visitors({
+  page,
+  P,
   ranks,
   view,
   V,
@@ -13,6 +16,36 @@ export default function Visitors({
   results,
 }) {
   const card = ranks.find((c) => c.id === view);
+  const tabs = (
+    <nav className="spectate">
+      {["Standings", "Explore", "Reviews"].map((t, i) => (
+        <button
+          key={t}
+          className={(page < 2 ? 0 : page - 1) === i ? "active" : ""}
+          onClick={() => {
+            V("");
+            P(i ? i + 1 : 0);
+            window.scrollTo(0, 0);
+          }}
+        >
+          {t}
+        </button>
+      ))}
+    </nav>
+  );
+  if (page >= 2)
+    return (
+      <main className="wrap guestExplore">
+        <h2>★ Called It! · 2027</h2>
+        {tabs}
+        <h1>{page === 2 ? "Explore" : "Monthly reviews"}</h1>
+        {page === 2 ? (
+          <Gallery cards={ranks} results={results} />
+        ) : (
+          <Reviews cards={ranks} />
+        )}
+      </main>
+    );
   return (
     <main className="visitors">
       <section className="box list">
@@ -38,6 +71,7 @@ export default function Visitors({
         </form>
         {err && <p role="alert">{err}</p>}
       </section>
+      {tabs}
       <section className="box list">
         {final && (
           <details>
