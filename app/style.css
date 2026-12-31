@@ -1197,3 +1197,13 @@ header {
 .visitors h1{margin:18px 0;font-size:clamp(36px,10vw,64px)}
 .visitors p{overflow-wrap:anywhere}
 .visitors summary{cursor:pointer;font-weight:900}
+.risk{margin:18px 0;padding:12px;border:2px solid #261e39;border-radius:18px;background:#f6f1ff;font-size:14px}
+.risk p{font-size:14px;line-height:1.4;margin:10px 0}
+.riskTabs,.riskRow{display:flex;align-items:center;gap:4px;width:100%}
+.riskTabs button{flex:auto;padding:7px 3px;border-radius:12px;font-size:13px;font-weight:900}
+.riskTabs button[aria-pressed=true]{background:#6435ca;color:white}
+.riskRow{padding:9px 0;border-top:1px dashed #b1a4c8;text-align:left;font-size:14px;font-weight:800}
+.riskRow>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.riskRow>:not(:first-child){width:16%;text-align:center}
+.riskRow small{display:block}
+.riskRow:hover{background:#fff9db}

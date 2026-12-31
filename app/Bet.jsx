@@ -15,12 +15,17 @@ import { pool, key } from "../lib/game";
 import { estimate, tiers } from "../lib/tier";
 const badges = [ShieldCheck, Zap, Flame];
 const memory = new Map();
-export function classify(text) {
+export function classify(item) {
+  if (item.rating) return { ...item.rating, source: item.rating.model };
+  if (item.rating === null)
+    return { tier: "Pending", source: "Waiting for AI rating" };
+  const text = item.text;
   return memory.get(key(text)) || estimate(text);
 }
 export function Mix({ items }) {
   let counts = [0, 0, 0];
-  for (let x of items) if (x) counts[tiers.indexOf(classify(x.text).tier)]++;
+  for (let x of items)
+    if (x && x.rating !== null) counts[tiers.indexOf(classify(x).tier)]++;
   return (
     <div className="mix">
       {tiers.map((t, i) => {

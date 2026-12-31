@@ -1,3 +1,4 @@
+import Risk from "./Risk";
 import { Editor, Mix, classify } from "./Bet";
 import { motion, MotionConfig } from "motion/react";
 import React, { useState as state, useEffect } from "react";
@@ -289,7 +290,7 @@ export default function Game({ online = false }) {
           n: c.items.filter(
             (x) =>
               results[key(x.text)]?.status === "confirmed" &&
-              estimate(x.text).tier === "Wild",
+              (online ? x.rating?.tier : estimate(x.text).tier) === "Wild",
           ).length,
         }))
         .sort((a, b) => b.n - a.n)
@@ -485,7 +486,7 @@ export default function Game({ online = false }) {
                           key={x?.text || "empty" + i}
                           title={
                             x
-                              ? classify(x.text).tier + " · " + x.text
+                              ? classify(x).tier + " · " + x.text
                               : "Add prediction"
                           }
                           className={
@@ -505,8 +506,8 @@ export default function Game({ online = false }) {
                           {x ? (
                             <>
                               <i
-                                className={"dot tone " + classify(x.text).tier}
-                                aria-label={classify(x.text).tier}
+                                className={"dot tone " + classify(x).tier}
+                                aria-label={classify(x).tier}
                               />
                               <Icon s={x.icon} />
                               <span>{x.text}</span>
@@ -590,6 +591,13 @@ export default function Game({ online = false }) {
                     <ChevronRight />
                   </button>
                 ))}
+                {online && (
+                  <Risk
+                    ranks={ranks}
+                    results={results}
+                    open={(id) => go(0, id)}
+                  />
+                )}
                 {final && (
                   <button className="btn purple" onClick={finale}>
                     Reveal champion
@@ -774,9 +782,9 @@ export default function Game({ online = false }) {
                 <Icon s={selected.icon} />
                 <h2>{selected.text}</h2>
                 <small>
-                  {classify(selected.text).tier} ·{" "}
-                  {classify(selected.text).source}
+                  {classify(selected).tier} · {classify(selected).source}
                 </small>
+                {selected.rating && <p>{selected.rating.reason}</p>}
                 <em>{verdict?.status || "pending"}</em>
                 <p>{verdict?.reason || "Waiting for a monthly review."}</p>
                 {verdict?.sources?.map((link) => (

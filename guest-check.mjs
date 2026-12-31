@@ -48,6 +48,18 @@ try {
   await page.getByText("Locked", { exact: true }).waitFor();
   await click("Leaderboard");
   assert.match(await page.locator(".rank").innerText(), /Alex/);
+  await click("Risk points");
+  assert.match(
+    await page.locator(".risk").innerText(),
+    /Bingo scores stay the same/,
+  );
+  await click("Accuracy");
+  assert.match(await page.locator(".risk").innerText(), /settled predictions/);
+  await click("Mix");
+  assert.equal(
+    await page.locator(".risk").evaluate((e) => e.scrollWidth <= e.clientWidth),
+    true,
+  );
   console.log("Guest flow passed");
 } finally {
   await browser.close();

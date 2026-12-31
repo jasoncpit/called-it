@@ -233,3 +233,22 @@ test("no paid call for rejected or exhausted invitations", async (t) => {
     else process.env.OPENROUTER_API_KEY = old;
   }
 });
+import { risk } from "./lib/risk.js";
+test("risk standings use frozen labels, count only settled calls for accuracy and leave bingo points alone", () => {
+  const items = ["Safe", "Bold", "Wild", "Wild", "Safe", undefined].map(
+    (tier, i) => ({ text: "Pick " + i, rating: tier ? { tier } : null }),
+  );
+  const results = Object.fromEntries(
+    ["confirmed", "confirmed", "confirmed", "busted", "review", "pending"].map(
+      (status, i) => ["pick " + i, { status }],
+    ),
+  );
+  assert.deepEqual(risk(items, results), {
+    counts: [2, 1, 2],
+    hits: [1, 1, 1],
+    resolved: [1, 1, 2],
+    points: 6,
+    waiting: 1,
+  });
+  assert.equal(score(items.concat(Array(18).fill(null)), results).points, 30);
+});

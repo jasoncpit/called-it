@@ -1,3 +1,4 @@
+import Risk from "./Risk";
 import React from "react";
 import { key } from "../lib/game";
 export default function Visitors({
@@ -60,6 +61,14 @@ export default function Visitors({
               <p key={x.text}>
                 {x.icon} {x.text}{" "}
                 <small>{results?.[key(x.text)]?.status}</small>
+                {x.rating && (
+                  <>
+                    <br />
+                    <b className={"tone " + x.rating.tier}>
+                      {x.rating.tier}
+                    </b> · {x.rating.reason}
+                  </>
+                )}
               </p>
             ))}
           </>
@@ -78,6 +87,7 @@ export default function Visitors({
                 <b>{c.points} pts</b>
               </button>
             ))}
+            <Risk ranks={ranks} results={results} open={V} />
           </>
         )}
       </section>
