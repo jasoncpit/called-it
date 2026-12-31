@@ -1,4 +1,4 @@
-import { notify } from "../../../lib/mail";
+import { saveSnapshots } from "../../../lib/standings";
 import { admin, db, ask } from "../../../lib/server";
 import { judge } from "../../../lib/judge";
 export const maxDuration = 60;
@@ -51,7 +51,7 @@ export async function POST(req) {
       await d.rpc("finish_review", { message_id: msg_id }).throwOnError();
     }),
   );
-  await notify(d);
+  await saveSnapshots(d);
   return Response.json({
     claimed: data.length,
     failed: work.filter((x) => x.status === "rejected").length,

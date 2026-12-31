@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pool, key, score } from "./lib/game.js";
 import { judge } from "./lib/judge.js";
 import { items, admin, ask } from "./lib/server.js";
-import { standings, email } from "./lib/mail.js";
+import { standings } from "./lib/standings.js";
 const card = pool.slice(0, 24);
 const hits = (indices) =>
   Object.fromEntries(
@@ -26,7 +26,7 @@ test("missing sources held", () =>
   ));
 test("no secret no access", () =>
   assert.equal(admin(new Request("http://localhost")), false));
-test("monthly preview includes link and excludes future scores", () => {
+test("monthly standings exclude future scores", () => {
   let a = standings(
     [{ name: "A", items: card }],
     [
@@ -38,9 +38,8 @@ test("monthly preview includes link and excludes future scores", () => {
     ],
     "2027-04-01",
   );
-  let m = email(a, "2027-04-01", "https://example.com");
-  assert.match(m.text, /0 pts/);
-  assert.match(m.text, /standings=1/);
+  assert.equal(a[0].points, 0);
+  assert.equal(a[0].hits, 0);
 });
 import { estimate } from "./lib/tier.js";
 import { POST } from "./app/api/tier/route.js";
