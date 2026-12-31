@@ -973,7 +973,7 @@ header {
 }
 .shade {
   backdrop-filter: blur(6px);
-  background: #24163677;
+  background: #f2eaff99;
 }
 .dialog.editBox {
   padding: 0;
@@ -1058,21 +1058,22 @@ header {
 }
 .meter {
   margin: 20px 0 8px;
-  background: #221b37;
-  color: #fff;
+  background: #f1ebff;
+  border: 1.5px solid #d8c9f7;
+  color: var(--ink);
   padding: 17px;
   border-radius: 18px;
 }
 .meter small {
-  color: #d0bffb;
+  color: #674a92;
   font-size: 12px;
 }
 .scale {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 1px solid #675b83;
+  border: 1px solid #b9a6db;
   border-radius: 30px;
-  background: #352b4b;
+  background: #ffffff;
   padding: 4px;
   margin: 12px 0;
 }
@@ -1084,7 +1085,7 @@ header {
   position: relative;
   height: 39px;
   font-size: 14px;
-  color: #cdc4dc;
+  color: #5c5073;
 }
 .scale .tone {
   position: absolute;
@@ -1103,7 +1104,7 @@ header {
   animation: pop 0.38s;
 }
 .meter p {
-  color: #f5f1fe;
+  color: #514366;
   font-size: 14px;
   line-height: 1.4;
   font-weight: 650;

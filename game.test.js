@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pool, key, score } from "./lib/game.js";
 import { judge } from "./lib/judge.js";
-import { items, admin } from "./lib/server.js";
+import { items, admin, ask } from "./lib/server.js";
 import { standings, email } from "./lib/mail.js";
 const card = pool.slice(0, 24);
 const hits = (indices) =>
@@ -141,4 +141,48 @@ test("Flash-Lite falls back to Luna once for errors, timeouts and invalid rating
   process.env.TIER_MODEL = "openai/gpt-6-luna";
   await request("single Luna call");
   assert.equal(models.length, 1);
+});
+test("monthly search requests web results and needs citations for a decisive verdict", async (t) => {
+  const old = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = "mock";
+  t.after(() => {
+    if (old === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = old;
+  });
+  const url = "https://example.org/report";
+  const period = "2027-02-01";
+  let annotations = [{ url_citation: { url } }];
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const body = JSON.parse(opts.body);
+    assert.equal(body.model, "test/referee");
+    assert.deepEqual(body.plugins, [{ id: "web", max_results: 5 }]);
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              status: "confirmed",
+              reason: "A dated report confirms this.",
+            }),
+            annotations,
+          },
+        },
+      ],
+    });
+  });
+  const check = async () =>
+    judge(
+      await ask(
+        "test/referee",
+        "Test",
+        { prediction: "Test event", cutoff: period },
+        true,
+      ),
+      period,
+    );
+  const cited = await check();
+  assert.equal(cited.status, "confirmed");
+  assert.deepEqual(cited.sources, [url]);
+  annotations = [];
+  assert.equal((await check()).status, "review");
 });
