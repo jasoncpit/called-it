@@ -77,7 +77,7 @@ const blank = () => ({ name: "Jason", items: draft(), id: "me" });
 const pop = () =>
   confetti({ particleCount: 120, spread: 90, disableForReducedMotion: true });
 const nav = ["My card", "Leaderboard", "Explore"];
-export default function Game({ auth, online = false }) {
+export default function Game({ online = false }) {
   const [me, M] = state(() =>
       online
         ? { ...blank(), name: "Player", items: Array(24).fill(null) }
@@ -96,7 +96,6 @@ export default function Game({ auth, online = false }) {
     [undo, U] = state(null),
     [err, F] = state(""),
     [busy, B] = state(false),
-    [session, H] = state(null),
     [final, Z] = state(false);
   const [intro, setIntro] = state(true);
   const store = online ? "called-online" : "called-demo";
@@ -169,11 +168,10 @@ export default function Game({ auth, online = false }) {
       B(false);
     }
   }
-  async function sync(s, body) {
-    let token = s ? (await auth.getSession()).data.session?.access_token : null;
+  async function sync(body) {
     let res = await fetch("/api/game", {
       method: body ? "POST" : "GET",
-      headers: { Authorization: "Bearer " + (token || "") },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -182,7 +180,10 @@ export default function Game({ auth, online = false }) {
     O(data.others);
     R(data.results);
     Z(data.final);
-    if (data.mine) M(data.mine);
+    if (data.mine) {
+      M(data.mine);
+      setIntro(false);
+    }
   }
   useEffect(() => {
     try {
@@ -203,9 +204,7 @@ export default function Game({ auth, online = false }) {
     A(true);
     if (online)
       task(async () => {
-        let s = (await auth.getSession()).data.session;
-        H(s);
-        await sync(s);
+        await sync();
         if (new URLSearchParams(location.search).has("standings")) P(1);
         V(new URLSearchParams(location.search).get("card"));
       });
@@ -241,7 +240,7 @@ export default function Game({ auth, online = false }) {
   function lock() {
     task(async () => {
       let c = { ...me, name: input.trim(), locked: true };
-      if (online) await sync(session, { name: c.name, items: c.items });
+      if (online) await sync({ name: c.name, items: c.items });
       else {
         M(c);
         simulate(month, [...others, c]);
@@ -593,10 +592,7 @@ export default function Game({ auth, online = false }) {
                   onClick={() =>
                     count < 24
                       ? (go(), open(items.indexOf(null)))
-                      : show(
-                          online && !session ? "signin" : "lock",
-                          online && !session ? "" : me.name,
-                        )
+                      : show("lock", me.name === "Player" ? "" : me.name)
                   }
                 >
                   {count === 24 ? (
@@ -738,7 +734,7 @@ export default function Game({ auth, online = false }) {
                 <h2>Player profile</h2>
                 <p>
                   {online
-                    ? session?.user.email || "Sign in to submit a public card."
+                    ? "No login needed. This browser remembers your card. Save the share link to view it elsewhere."
                     : "Local players share this browser."}
                 </p>
                 {!me.locked && (
@@ -760,21 +756,7 @@ export default function Game({ auth, online = false }) {
                     </button>
                   </>
                 )}
-                {online ? (
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      session
-                        ? task(async () => {
-                            await auth.signOut();
-                            location.reload();
-                          })
-                        : show("signin")
-                    }
-                  >
-                    {session ? "Sign out" : "Sign in"}
-                  </button>
-                ) : (
+                {!online && (
                   <>
                     {me.locked && (
                       <button
@@ -800,43 +782,12 @@ export default function Game({ auth, online = false }) {
                 )}
               </>
             )}
-            {modal === "signin" && (
-              <>
-                <h2>Sign in by email</h2>
-                <input
-                  type="email"
-                  value={input}
-                  placeholder="you@example.com"
-                  onChange={(e) => I(e.target.value)}
-                />
-                <button
-                  className="btn purple"
-                  disabled={busy}
-                  onClick={() =>
-                    task(async () => {
-                      let { error } = await auth.signInWithOtp({
-                        email: input,
-                        emailRedirectTo: location.origin,
-                        options: { emailRedirectTo: location.origin },
-                      });
-                      if (error) throw error;
-                      show("sent");
-                    })
-                  }
-                >
-                  Email magic link
-                </button>
-              </>
-            )}
-            {modal === "sent" && (
-              <p>Open the link in this browser, then lock your card.</p>
-            )}
             {modal === "lock" && (
               <>
                 <h2>Make it official?</h2>
                 <p>
                   {online
-                    ? "Your name and predictions will be public. Predictions go to the AI referee for web checks."
+                    ? "Your nickname and predictions will be public. Use this browser to return to your card. Predictions go to the AI referee for web checks."
                     : "This demo stays on your device."}{" "}
                   Once locked, the card cannot be edited.
                 </p>
