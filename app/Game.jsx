@@ -1,3 +1,5 @@
+import { Editor, Mix, classify } from "./Bet";
+import { motion, MotionConfig } from "motion/react";
 import React, { useState as state, useEffect } from "react";
 import {
   Grid3X3,
@@ -380,60 +382,91 @@ export default function Game({ auth, online = false }) {
           <section>
             {!page ? (
               <>
-                <div className="board box">
-                  {grid(items).map((x, i) => {
-                    let status = x && results[key(x.text)]?.status;
-                    return i === 12 ? (
-                      <button
-                        key={i}
-                        className="free"
-                        onClick={() => show("help")}
-                      >
-                        <Star />
-                        FREE
-                      </button>
-                    ) : (
-                      <button
-                        key={i}
-                        title={x?.text}
-                        className={
-                          (x
-                            ? "tile c" +
-                              [
-                                0, 1, 2, 3, 4, 4, 5, 0, 2, 1, 2, 3, 0, 1, 0, 5,
-                                1, 4, 0, 3, 2, 4, 3, 5, 1,
-                              ][i]
-                            : "empty") +
-                          " " +
-                          (status || "") +
-                          (wins.flat().includes(i) ? " win" : "")
-                        }
-                        onClick={() => open(i > 12 ? i - 1 : i)}
-                      >
-                        {x ? (
-                          <>
-                            <Icon s={x.icon} />
-                            <span>{x.text}</span>
-                            {status && status !== "pending" && (
-                              <strong>
-                                {status === "confirmed"
-                                  ? "✓"
-                                  : status === "busted"
-                                    ? "×"
-                                    : "?"}
-                              </strong>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <Plus />
-                            Add
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                <MotionConfig reducedMotion="user">
+                  <div className="board box">
+                    {grid(items).map((x, i) => {
+                      let status = x && results[key(x.text)]?.status;
+                      return i === 12 ? (
+                        <button
+                          key={i}
+                          className="free"
+                          onClick={() => show("help")}
+                        >
+                          <Star />
+                          FREE
+                        </button>
+                      ) : (
+                        <motion.button
+                          layout="position"
+                          initial={{ opacity: 0, scale: 0.83, rotate: -4 }}
+                          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 330,
+                            damping: 21,
+                            delay: i * 0.013,
+                            layout: {
+                              delay: 0,
+                              type: "spring",
+                              stiffness: 240,
+                              damping: 22,
+                            },
+                          }}
+                          whileTap={{ scale: 0.94, transition: { delay: 0 } }}
+                          whileHover={{
+                            y: -4,
+                            rotate: i % 2 ? 2 : -2,
+                            transition: { delay: 0, duration: 0.16 },
+                          }}
+                          key={x?.text || "empty" + i}
+                          title={
+                            x
+                              ? classify(x.text).tier + " · " + x.text
+                              : "Add prediction"
+                          }
+                          className={
+                            (x
+                              ? "tile c" +
+                                [
+                                  0, 1, 2, 3, 4, 4, 5, 0, 2, 1, 2, 3, 0, 1, 0,
+                                  5, 1, 4, 0, 3, 2, 4, 3, 5, 1,
+                                ][i]
+                              : "empty") +
+                            " " +
+                            (status || "") +
+                            (wins.flat().includes(i) ? " win" : "")
+                          }
+                          onClick={() => open(i > 12 ? i - 1 : i)}
+                        >
+                          {x ? (
+                            <>
+                              <i
+                                className={"dot tone " + classify(x.text).tier}
+                                aria-label={classify(x.text).tier}
+                              />
+                              <Icon s={x.icon} />
+                              <span>{x.text}</span>
+                              {status && status !== "pending" && (
+                                <strong>
+                                  {status === "confirmed"
+                                    ? "✓"
+                                    : status === "busted"
+                                      ? "×"
+                                      : "?"}
+                                </strong>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <Plus />
+                              Add
+                            </>
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </MotionConfig>
                 <div className="under">
                   {edit ? (
                     <>
@@ -543,6 +576,7 @@ export default function Game({ auth, online = false }) {
                 <h2>{edit ? "Card progress" : card.name}</h2>
                 <b>{edit ? count + " / 24" : points + " pts"}</b>
               </div>
+              <Mix items={items} />
               <div className="track">
                 <div style={{ width: ((edit ? count : n) / 24) * 100 + "%" }} />
               </div>
@@ -651,7 +685,7 @@ export default function Game({ auth, online = false }) {
       {modal && (
         <div className="shade" onClick={() => !busy && show("")}>
           <article
-            className="box dialog"
+            className={"box dialog " + (modal === "edit" ? "editBox" : "")}
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
@@ -665,64 +699,18 @@ export default function Game({ auth, online = false }) {
               <X />
             </button>
             {modal === "edit" && (
-              <>
-                <h2>{selected ? "Edit prediction" : "Add prediction"}</h2>
-                <p>What will happen in 2027?</p>
-                <textarea
-                  autoFocus
-                  maxLength={120}
-                  value={input}
-                  onChange={(e) => I(e.target.value)}
-                  placeholder="Make a specific, verifiable call…"
-                />
-                <div className="icons">
-                  {pool.map((x) => (
-                    <button
-                      className={icon === x.icon ? "active" : ""}
-                      aria-label={x.icon}
-                      key={x.icon}
-                      onClick={() => E(x.icon)}
-                    >
-                      <Icon s={x.icon} />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => {
-                    let x = choices()[0];
-                    E(x.icon);
-                    I(x.text);
-                  }}
-                >
-                  <Dices />
-                  Suggest one
-                </button>
-                {input.trim() &&
-                items.some(
-                  (x, i) => x && i !== pos && key(x.text) === key(input),
-                ) ? (
-                  <p>Already on your card</p>
-                ) : (
-                  <button
-                    disabled={input.trim().length < 4}
-                    className="btn purple"
-                    onClick={() => put(pos, { icon, text: input.trim() })}
-                  >
-                    Save prediction
-                  </button>
-                )}
-                {selected && (
-                  <button onClick={() => put(pos, null)}>
-                    <Trash2 />
-                    Remove
-                  </button>
-                )}
-              </>
+              <Editor
+                {...{ pos, selected, input, I, icon, E, choices, items, put }}
+              />
             )}
             {modal === "status" && (
               <>
                 <Icon s={selected.icon} />
                 <h2>{selected.text}</h2>
+                <small>
+                  {classify(selected.text).tier} ·{" "}
+                  {classify(selected.text).source}
+                </small>
                 <em>{verdict?.status || "pending"}</em>
                 <p>{verdict?.reason || "Waiting for a monthly review."}</p>
                 {verdict?.sources?.map((link) => (

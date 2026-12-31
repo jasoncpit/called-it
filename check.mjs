@@ -17,9 +17,23 @@ await p.waitForTimeout(450);
 await p.screenshot({ path: "/tmp/board.png" });
 await p.setViewportSize({ width: 390, height: 850 });
 await p.screenshot({ path: "/tmp/mobile.png" });
-p.setDefaultTimeout(2500);
+p.setDefaultTimeout(6500);
 const click = (t) => p.getByText(t, { exact: true }).first().click();
 await click("Add");
+for (const [text, tier] of [
+  ["Apple releases a new iPhone", "Safe"],
+  ["Liverpool win the league", "Bold"],
+  ["Aliens invade Earth", "Wild"],
+]) {
+  await p.fill("textarea", text);
+
+  await p.locator(".chosen").getByText(tier, { exact: true }).waitFor();
+}
+await p.waitForTimeout(900);
+await p.screenshot({ path: "/tmp/meter.png" });
+await click("Save prediction");
+await click("Aliens invade Earth");
+await p.locator(".chosen").getByText("Wild", { exact: true }).waitFor();
 await p.fill("textarea", "Britain launches a rocket");
 await click("Save prediction");
 await click("Lucky fill");

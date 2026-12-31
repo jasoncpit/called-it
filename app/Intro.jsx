@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ArrowRight, ChevronRight, Dices } from "lucide-react";
 import { pool, shuffle } from "../lib/game";
+import { estimate, tiers } from "../lib/tier";
 import icons from "../lib/icons.json";
 export default function Intro({ finish, Star, online }) {
   const [step, next] = useState(false),
     [name, N] = useState(""),
-    [picks, Q] = useState([pool[2], pool[3], pool[9]]);
+    [picks, Q] = useState([pool[38], pool[2], pool[9]]);
   const canvas = useRef();
   useEffect(() => {
     if (step || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -84,14 +85,27 @@ export default function Intro({ finish, Star, online }) {
               onClick={() => finish(name, x)}
             >
               <img src={icons[x.icon]} alt="" />
-              {x.text}
+              <span>{x.text}</span>
+              <b className={"tone " + estimate(x.text).tier}>
+                {estimate(x.text).tier}
+              </b>
               <ChevronRight />
             </button>
           ))}
           <button
             className="btn yellow"
             onClick={() =>
-              Q(shuffle(pool.filter((x) => !picks.includes(x))).slice(0, 3))
+              Q(
+                tiers.map(
+                  (t) =>
+                    shuffle(
+                      pool.filter(
+                        (x) =>
+                          !picks.includes(x) && estimate(x.text).tier === t,
+                      ),
+                    )[0],
+                ),
+              )
             }
           >
             <Dices />

@@ -42,3 +42,49 @@ test("monthly preview includes link and excludes future scores", () => {
   assert.match(m.text, /0 pts/);
   assert.match(m.text, /standings=1/);
 });
+import { estimate } from "./lib/tier.js";
+import { POST } from "./app/api/tier/route.js";
+test("local likelihood labels are independent of bingo points", () => {
+  for (const [text, tier] of [
+    ["It will rain in the UK", "Safe"],
+    ["Liverpool win the league", "Bold"],
+    ["Humans land on Mars", "Wild"],
+  ])
+    assert.equal(estimate(text).tier, tier);
+});
+test("tier endpoint validates the decision model response and returns no estimate on failure", async (t) => {
+  const old = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = "fake";
+  const req = (text) =>
+    new Request("http://localhost/api/tier", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    });
+  try {
+    let mock = t.mock.method(globalThis, "fetch", async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                tier: "Wild",
+                reason: "A crewed landing requires major advances.",
+              }),
+            },
+          },
+        ],
+      }),
+    );
+    let r = await POST(req("Crewed Mars landing"));
+    assert.equal((await r.json()).tier, "Wild");
+    await POST(req("Crewed Mars landing"));
+    assert.equal(mock.mock.calls.length, 1);
+    mock.mock.mockImplementation(async () =>
+      Response.json({ choices: [{ message: { content: "{}" } }] }),
+    );
+    assert.equal((await POST(req("An unrelated forecast"))).status, 204);
+  } finally {
+    if (old === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = old;
+  }
+});
