@@ -2,13 +2,15 @@
 
 Node 22.12+ or 24. Run `npm ci` and `npm run dev`. Without a Supabase URL this opens a browser-only demo with fixture opponents. Use Lucky fill, lock the card, add friends from the profile menu and advance the simulator. Run `node preview.mjs` to generate a portable offline HTML demo.
 
-## Connected development
+## Connected deployment
+
+Production runs at https://called-it-2027.vercel.app on a dedicated called-it-prod Supabase project. Preview uses a separate database and separate guest and worker credentials. Keep production cron active only on the live database. The legacy host redirects to the production address.
 
 Use a separate Supabase dev project. Apply the SQL in supabase/migrations in filename order once (already applied in the original dev project). Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable key). Set GUEST_GATE to a random 32-byte hex secret and save the same secret as called_guest_gate in Supabase Vault. Guest players use a nickname and an HttpOnly cookie, with no email or login. One immutable card per browser cookie, not per person. Clearing cookies or switching browsers loses the association. Keep the public share URL to revisit a locked card. Locked cards are public. Submissions close at 00:00 UTC on 8 January. Qualifying events run from then through December 31. The referee checks the prior month on the first day of each month from February 2027 to January 2028 inclusive. All tied leaders share the crown.
 
 Set Vercel environment variables for the desired target. Keep the remaining variables server-side. Set OPENROUTER_API_KEY, REFEREE_MODEL (a web-search compatible OpenRouter model ID), CRON_SECRET (random, 32+ characters) and RIVALS (JSON object mapping unique display names to distinct OpenRouter model IDs). To enter real AI players before close, POST /api/seed once with Authorization Bearer CRON_SECRET. Failed models can be retried without replacing submitted cards. This spends API credits. Each model plays independently using the same prompt. The database records prompt, requested model and timestamp.
 
-In Supabase Vault set called_worker_url to the exact HTTPS /api/review URL pinned in migration 007 and called_worker_secret to CRON_SECRET. Update the dispatcher allowlist if changing domains. The public production worker checks its own bearer token. No Vercel bypass or Supabase service role is needed.
+In Supabase Vault set called_worker_url to the exact HTTPS /api/review URL pinned in migration 008 and called_worker_secret to CRON_SECRET. Update the dispatcher allowlist if changing domains. The public production worker checks its own bearer token. No Vercel bypass or Supabase service role is needed.
 
 Generate a separate random 24-byte lowercase hexadecimal code for each player and store only the SHA-256 hex digest of the code string and a unique label in called.passes. Send the game URL with #invite= followed by that code. To revoke, set revoked to true for the label. A pass is consumed on lock. The public page shows locked cards and scores. Never commit invitation links. Guest names are unique and capped at 50 people.
 
