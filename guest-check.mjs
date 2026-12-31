@@ -20,10 +20,20 @@ try {
       };
     }
     await route.fulfill({
-      json: { mine, others: [], results: {}, final: false },
+      json: {
+        allowed:
+          !!mine ||
+          route.request().headers()["x-bingo-invite"] === "a".repeat(48),
+        mine,
+        others: [],
+        results: {},
+        final: false,
+      },
     });
   });
   await page.goto("http://127.0.0.1:3241");
+  await page.getByText("Join the game →").waitFor();
+  await page.goto("http://127.0.0.1:3241/?test=1#invite=" + "a".repeat(48));
   const click = (text) => page.getByText(text, { exact: true }).first().click();
   await click("Let’s play");
   await page.fill("input", "Alex");

@@ -86,7 +86,7 @@ export function Editor({
       } finally {
         if (!controller.signal.aborted) wait(false);
       }
-    }, 650);
+    }, 1000);
     return () => {
       clearTimeout(timer);
       controller.abort();

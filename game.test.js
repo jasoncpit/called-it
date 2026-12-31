@@ -42,7 +42,16 @@ test("monthly standings exclude future scores", () => {
   assert.equal(a[0].hits, 0);
 });
 import { estimate } from "./lib/tier.js";
-import { POST } from "./app/api/tier/route.js";
+import { classify } from "./lib/decision.js";
+const cache = new Map();
+const POST = (req) =>
+  classify(req, {
+    ip: "test",
+    call: async (op, a = {}) => {
+      if (op === "cache") cache.set(a.id, a.rating);
+      return { cached: cache.get(a.id) };
+    },
+  });
 test("local likelihood labels are independent of bingo points", () => {
   for (const [text, tier] of [
     ["It will rain in the UK", "Safe"],
@@ -184,4 +193,43 @@ test("monthly search requests web results and needs citations for a decisive ver
   assert.deepEqual(cited.sources, [url]);
   annotations = [];
   assert.equal((await check()).status, "review");
+});
+import { markets } from "./lib/game.js";
+test("market prompts fit the board and have sources", () => {
+  assert.equal(new Set(markets.map((x) => x.text)).size, markets.length);
+  for (const x of markets) {
+    assert.ok(
+      x.slug &&
+        x.field &&
+        x.text.length <= 120 &&
+        pool.some((p) => p.icon === x.icon),
+    );
+  }
+});
+test("no paid call for rejected or exhausted invitations", async (t) => {
+  const old = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = "mock";
+  try {
+    const f = t.mock.method(globalThis, "fetch", async () => {
+      throw Error();
+    });
+    for (const [error, status] of [
+      ["invite", 403],
+      ["limit", 429],
+    ]) {
+      const req = new Request("https://localhost/api/tier", {
+        method: "POST",
+        body: JSON.stringify({ text: "A test prediction" }),
+      });
+      assert.equal(
+        (await classify(req, { ip: "test", call: async () => ({ error }) }))
+          .status,
+        status,
+      );
+    }
+    assert.equal(f.mock.calls.length, 0);
+  } finally {
+    if (old === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = old;
+  }
 });

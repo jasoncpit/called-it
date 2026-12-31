@@ -1,5 +1,14 @@
 // Only run manually. Twelve API requests, using the same decision route and timeout as the editor.
-import { POST } from "./app/api/tier/route.js";
+import { classify } from "./lib/decision.js";
+const cache = new Map();
+const POST = (req) =>
+  classify(req, {
+    ip: "test",
+    call: async (op, a = {}) => {
+      if (op === "cache") cache.set(a.id, a.rating);
+      return { cached: cache.get(a.id) };
+    },
+  });
 if (!process.env.OPENROUTER_API_KEY)
   throw Error("Set OPENROUTER_API_KEY for the live comparison");
 // Keep failed primary calls from being scored as successful fallback calls.

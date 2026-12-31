@@ -23,7 +23,18 @@ import {
   Undo2,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { pool, key, grid, draft, shuffle, score, demoBots } from "../lib/game";
+import Visitors from "./Visitors";
+import { estimate } from "../lib/tier";
+import {
+  markets,
+  pool,
+  key,
+  grid,
+  draft,
+  shuffle,
+  score,
+  demoBots,
+} from "../lib/game";
 import icons from "../lib/icons.json";
 import Intro from "./Intro";
 export function Star() {
@@ -97,6 +108,7 @@ export default function Game({ online = false }) {
     [err, F] = state(""),
     [busy, B] = state(false),
     [final, Z] = state(false);
+  const [allowed, allow] = state(online ? null : true);
   const [intro, setIntro] = state(true);
   const store = online ? "called-online" : "called-demo";
   function show(m, t = "") {
@@ -114,7 +126,7 @@ export default function Game({ online = false }) {
     bots = others.filter((x) => x.model);
   const card = others.find((x) => x.id === view) || me,
     own = card === me,
-    edit = own && !me.locked,
+    edit = allowed && own && !me.locked,
     items = card.items,
     count = items.filter(Boolean).length;
   const { points, n, wins } = score(items, results),
@@ -124,7 +136,7 @@ export default function Game({ online = false }) {
     .map((c) => ({ ...c, ...score(c.items, results) }))
     .sort((a, b) => b.points - a.points);
   const used = (x) => me.items.some((y) => y && key(y.text) === key(x.text));
-  const choices = () => shuffle(pool.filter((x) => !used(x)));
+  const choices = () => shuffle([...pool, ...markets].filter((x) => !used(x)));
   function change(a) {
     U(me.items);
     M({ ...me, items: a });
@@ -168,15 +180,29 @@ export default function Game({ online = false }) {
       B(false);
     }
   }
-  async function sync(body) {
+  async function sync(body, invite) {
     let res = await fetch("/api/game", {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      headers: {
+        ...(invite
+          ? {
+              "x-bingo-invite": /^[a-f0-9]{48}$/.test(invite)
+                ? invite
+                : "invalid",
+            }
+          : {}),
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
     if (!res.ok) throw Error((await res.text()).slice(0, 120));
     let data = await res.json();
+    allow(data.allowed);
+    if (invite && !data.allowed)
+      F("That invitation is invalid, expired or already used.");
+    if (invite && data.allowed)
+      history.replaceState(null, "", location.pathname + location.search);
     O(data.others);
     R(data.results);
     Z(data.final);
@@ -204,7 +230,10 @@ export default function Game({ online = false }) {
     A(true);
     if (online)
       task(async () => {
-        await sync();
+        await sync(
+          null,
+          new URLSearchParams(location.hash.slice(1)).get("invite"),
+        );
         if (new URLSearchParams(location.search).has("standings")) P(1);
         V(new URLSearchParams(location.search).get("card"));
       });
@@ -215,7 +244,7 @@ export default function Game({ online = false }) {
     return () => window.removeEventListener("keydown", listener);
   }, []);
   useEffect(() => {
-    if (ready && !intro)
+    if (ready && allowed && !intro)
       try {
         localStorage.setItem(
           store,
@@ -253,6 +282,42 @@ export default function Game({ online = false }) {
     show("final");
     pop();
   };
+  const wild = final
+    ? ranks
+        .map((c) => ({
+          name: c.name,
+          n: c.items.filter(
+            (x) =>
+              results[key(x.text)]?.status === "confirmed" &&
+              estimate(x.text).tier === "Wild",
+          ).length,
+        }))
+        .sort((a, b) => b.n - a.n)
+    : [];
+  const award =
+    wild[0]?.n > 0 ? (
+      <p>
+        🔥 Unhinged Oracle ·{" "}
+        {wild
+          .filter((x) => x.n === wild[0].n)
+          .map((x) => x.name)
+          .join(" & ")}{" "}
+        · {wild[0].n} Wild hits (fixed season ratings)
+      </p>
+    ) : null;
+  if (allowed === null && !err)
+    return (
+      <main className="visitors">
+        <h2>Opening your game…</h2>
+      </main>
+    );
+  if (!allowed)
+    return (
+      <Visitors
+        {...{ ranks, view, V, err, busy, final, award, results }}
+        enter={(code) => task(() => sync(null, code))}
+      />
+    );
   if (intro)
     return (
       <Intro
@@ -535,10 +600,12 @@ export default function Game({ online = false }) {
               <div className="box list">
                 {[
                   ...new Map(
-                    [...all.flatMap((c) => c.items), ...pool].map((x) => [
-                      key(x.text),
-                      x,
-                    ]),
+                    [
+                      ...markets,
+                      ...all.flatMap((c) => c.items),
+                      ...pool,
+                      ...markets,
+                    ].map((x) => [key(x.text), x]),
                   ).values(),
                 ].map((x) => (
                   <button
@@ -550,6 +617,9 @@ export default function Game({ online = false }) {
                     <Icon s={x.icon} />
                     <div>
                       {x.text}
+                      {x.field && (
+                        <small>{x.field} · Inspired by Polymarket</small>
+                      )}
                       <small>
                         {
                           all.filter((c) =>
@@ -885,6 +955,7 @@ export default function Game({ online = false }) {
                     .join(" & ")}
                 </h1>
                 <h2>{ranks[0]?.points} points</h2>
+                {award}
                 <button className="btn purple" onClick={() => go(1)}>
                   Full standings
                 </button>
