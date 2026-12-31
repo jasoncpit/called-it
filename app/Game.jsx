@@ -1,0 +1,930 @@
+import React, { useState as state, useEffect } from "react";
+import {
+  Grid3X3,
+  Trophy,
+  Compass,
+  Plus,
+  Check,
+  Trash2,
+  LockKeyhole,
+  Shuffle,
+  Dices,
+  ChevronRight,
+  ChevronDown,
+  CircleHelp,
+  ArrowRight,
+  Share2,
+  X,
+  Bot,
+  CalendarDays,
+  Users,
+  Undo2,
+} from "lucide-react";
+import confetti from "canvas-confetti";
+import { pool, key, grid, draft, shuffle, score, demoBots } from "../lib/game";
+import icons from "../lib/icons.json";
+function Star() {
+  return (
+    <svg viewBox="0 0 100 100" className="star" aria-hidden>
+      <g stroke="#211832" strokeWidth="5" strokeLinejoin="round" fill="#ffdb39">
+        <path d="M43 10Q50 -2 57 10L68 31 91 35Q102 38 93 48L76 64 80 88Q81 99 68 93L49 82 27 93Q16 98 19 84L23 63 6 47Q-1 37 11 34L33 31Z" />
+        <path
+          d="M41 42v8m18-8v8M36 57Q49 75 64 57"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </g>
+    </svg>
+  );
+}
+function Icon({ s }) {
+  return <img alt="" src={icons[s] || icons["🔭"]} />;
+}
+function Robot({ i }) {
+  return (
+    <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden>
+      <g
+        stroke="#211832"
+        strokeWidth="2"
+        fill={["#66e8bc", "#ff956d", "#82bbff", "#bb9bff"][i % 4]}
+      >
+        <path d="M24 14V7" />
+        <circle cx="24" cy="6" r="3" />
+        <rect x="2" y="21" width="44" height="12" rx="4" />
+        <rect x="7" y="12" width="34" height="29" rx={i % 2 ? 14 : 8} />
+        <rect x="12" y="18" width="24" height="13" rx="6" fill="#211832" />
+        <path
+          d={
+            [
+              "M18 23v3m11-3v3",
+              "M17 26l2-3 2 3m6 0 2-3 2 3",
+              "M18 24h3m7 0h3",
+              "M18 23v3m10-2h3",
+            ][i % 4]
+          }
+          stroke="white"
+          strokeLinecap="round"
+        />
+        <path d="M21 35q3 3 6 0" fill="none" />
+      </g>
+    </svg>
+  );
+}
+const blank = () => ({ name: "Jason", items: draft(), id: "me" });
+const pop = () =>
+  confetti({ particleCount: 120, spread: 90, disableForReducedMotion: true });
+const nav = ["My card", "Leaderboard", "Explore"];
+export default function Game({ auth, online = false }) {
+  const [me, M] = state(() =>
+      online
+        ? { ...blank(), name: "Player", items: Array(24).fill(null) }
+        : blank(),
+    ),
+    [others, O] = state(online ? [] : demoBots),
+    [results, R] = state({}),
+    [month, T] = state(0),
+    [ready, A] = state(false),
+    [view, V] = state(""),
+    [page, P] = state(0),
+    [modal, D] = state(""),
+    [input, I] = state(""),
+    [pos, S] = state(0),
+    [icon, E] = state(""),
+    [undo, U] = state(null),
+    [err, F] = state(""),
+    [busy, B] = state(false),
+    [session, H] = state(null),
+    [final, Z] = state(false);
+  const store = online ? "called-online" : "called-demo";
+  function show(m, t = "") {
+    D(m);
+    I(t);
+    F("");
+  }
+  function go(p = 0, id = "") {
+    P(p);
+    V(id);
+    show("");
+    window.scrollTo(0, 0);
+  }
+  const all = [...others, ...(me.locked ? [me] : [])],
+    bots = others.filter((x) => x.model);
+  const card = others.find((x) => x.id === view) || me,
+    own = card === me,
+    edit = own && !me.locked,
+    items = card.items,
+    count = items.filter(Boolean).length;
+  const { points, n, wins } = score(items, results),
+    selected = items[pos],
+    verdict = selected && results[key(selected.text)];
+  const ranks = all
+    .map((c) => ({ ...c, ...score(c.items, results) }))
+    .sort((a, b) => b.points - a.points);
+  const used = (x) => me.items.some((y) => y && key(y.text) === key(x.text));
+  const choices = () => shuffle(pool.filter((x) => !used(x)));
+  function change(a) {
+    U(me.items);
+    M({ ...me, items: a });
+    show("");
+  }
+  function put(i, x) {
+    change(me.items.map((v, j) => (i === j ? x : v)));
+    go();
+  }
+  function open(i) {
+    S(i);
+    E(items[i]?.icon || "🚀");
+    show(edit ? "edit" : "status", items[i]?.text || "");
+  }
+  function simulate(m, cards = all) {
+    let r = {};
+    for (let c of cards)
+      for (let x of c.items) {
+        let h = [...key(x.text)].reduce(
+          (h, l) => (h * 31 + l.charCodeAt(0)) % 100003,
+          7,
+        );
+        if (h % 12 < m || m === 12)
+          r[key(x.text)] = {
+            status: h % 5 < 3 ? "confirmed" : "busted",
+            reason: "Simulated outcome for testing. No web search was run.",
+          };
+      }
+    R(r);
+    T(m);
+    Z(m === 12);
+  }
+  async function task(fn) {
+    B(true);
+    F("");
+    try {
+      await fn();
+    } catch (e) {
+      F(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  async function sync(s, body) {
+    let token = s ? (await auth.getSession()).data.session?.access_token : null;
+    let res = await fetch("/api/game", {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: "Bearer " + (token || "") },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+    if (!res.ok) throw Error((await res.text()).slice(0, 120));
+    let data = await res.json();
+    O(data.others);
+    R(data.results);
+    Z(data.final);
+    if (data.mine) M(data.mine);
+  }
+  useEffect(() => {
+    try {
+      let a = JSON.parse(localStorage.getItem(store));
+      if (a) {
+        M(a.me);
+        if (!online) {
+          O(a.others);
+          simulate(a.month, [...a.others, ...(a.me.locked ? [a.me] : [])]);
+        }
+      }
+    } catch {}
+    A(true);
+    if (online)
+      task(async () => {
+        let s = (await auth.getSession()).data.session;
+        H(s);
+        await sync(s);
+        if (new URLSearchParams(location.search).has("standings")) P(1);
+        V(new URLSearchParams(location.search).get("card"));
+      });
+    const listener = (e) => {
+      if (e.key === "Escape") show("");
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+  useEffect(() => {
+    if (ready)
+      try {
+        localStorage.setItem(
+          store,
+          JSON.stringify(
+            online
+              ? {
+                  me: me.locked
+                    ? {
+                        ...blank(),
+                        name: "Player",
+                        items: Array(24).fill(null),
+                      }
+                    : me,
+                }
+              : { me, others, month },
+          ),
+        );
+      } catch {
+        F("Storage unavailable. Changes last for this session only.");
+      }
+  }, [me, others, ready, month]);
+  function lock() {
+    task(async () => {
+      let c = { ...me, name: input.trim(), locked: true };
+      if (online) await sync(session, { name: c.name, items: c.items });
+      else {
+        M(c);
+        simulate(month, [...others, c]);
+      }
+      show("");
+      pop();
+    });
+  }
+  const finale = () => {
+    show("final");
+    pop();
+  };
+  const share =
+    online && card.locked
+      ? location.origin + "/?card=" + card.id
+      : card.name +
+        " • Called It! 2027\n" +
+        items
+          .filter(Boolean)
+          .map((x) => x.icon + " " + x.text)
+          .join("\n");
+  return (
+    <>
+      <header>
+        <div className="wrap top">
+          <button className="logo" onClick={() => go()}>
+            <Star />
+            Called It!
+          </button>
+          <nav>
+            {nav.map((t, i) => {
+              let Tag = [Grid3X3, Trophy, Compass][i];
+              return (
+                <button
+                  key={t}
+                  className={page === i ? "active" : ""}
+                  onClick={() => go(i)}
+                >
+                  <Tag />
+                  {t}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="row">
+            <button aria-label="How to play" onClick={() => show("help")}>
+              <CircleHelp size={23} />
+            </button>
+            <button
+              className="profile"
+              onClick={() => show("profile", me.name)}
+            >
+              <b>{me.name[0].toUpperCase()}</b>
+              <span>{me.name}</span>
+              <ChevronDown />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="heading">
+          <div>
+            <div className="row">
+              <h1>
+                {page ? nav[page] : own ? "2027 Bingo" : card.name + "’s card"}
+              </h1>
+              {!page && <em>{edit ? "Draft" : card.model || "Locked"}</em>}
+            </div>
+            <p>
+              {page === 1
+                ? "10 points per hit. 50 more for every bingo."
+                : page === 2
+                  ? "See what others picked and borrow a prediction."
+                  : edit
+                    ? "Tap a square to add or edit a prediction."
+                    : own
+                      ? "Your card is locked. Tap a square for its verdict."
+                      : "Tap a prediction to see details or borrow it."}
+            </p>
+          </div>
+          {!page && (
+            <div className="row actions">
+              {edit ? (
+                <>
+                  <button
+                    className="btn"
+                    onClick={() => change(shuffle(items))}
+                  >
+                    <Shuffle />
+                    Shuffle
+                  </button>
+                  <button
+                    className="btn yellow"
+                    disabled={count === 24}
+                    onClick={() => {
+                      let a = choices();
+                      change(items.map((x) => x || a.pop()));
+                    }}
+                  >
+                    <Dices />
+                    Lucky fill
+                  </button>
+                </>
+              ) : (
+                <button className="btn" onClick={() => show("share", share)}>
+                  <Share2 />
+                  Share
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {err && !modal && <p role="alert">{err}</p>}
+        <div className="layout">
+          <section>
+            {!page ? (
+              <>
+                <div className="board box">
+                  {grid(items).map((x, i) => {
+                    let status = x && results[key(x.text)]?.status;
+                    return i === 12 ? (
+                      <button
+                        key={i}
+                        className="free"
+                        onClick={() => show("help")}
+                      >
+                        <Star />
+                        FREE
+                      </button>
+                    ) : (
+                      <button
+                        key={i}
+                        title={x?.text}
+                        className={
+                          (x
+                            ? "tile c" +
+                              [
+                                0, 1, 2, 3, 4, 4, 5, 0, 2, 1, 2, 3, 0, 1, 0, 5,
+                                1, 4, 0, 3, 2, 4, 3, 5, 1,
+                              ][i]
+                            : "empty") +
+                          " " +
+                          (status || "") +
+                          (wins.flat().includes(i) ? " win" : "")
+                        }
+                        onClick={() => open(i > 12 ? i - 1 : i)}
+                      >
+                        {x ? (
+                          <>
+                            <Icon s={x.icon} />
+                            <span>{x.text}</span>
+                            {status && status !== "pending" && (
+                              <strong>
+                                {status === "confirmed"
+                                  ? "✓"
+                                  : status === "busted"
+                                    ? "×"
+                                    : "?"}
+                              </strong>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <Plus />
+                            Add
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="under">
+                  {edit ? (
+                    <>
+                      <button onClick={() => show("clear")}>
+                        <Trash2 />
+                        Clear card
+                      </button>
+                      {undo && (
+                        <button
+                          onClick={() => {
+                            M({ ...me, items: undo });
+                            U(null);
+                          }}
+                        >
+                          <Undo2 />
+                          Undo
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button onClick={() => go(1)}>
+                      <Trophy />
+                      See standings
+                    </button>
+                  )}
+                  <small>
+                    {online
+                      ? me.locked
+                        ? "Synced"
+                        : "Local draft"
+                      : "Local demo • Sample opponents"}
+                  </small>
+                </div>
+              </>
+            ) : page === 1 ? (
+              <div className="box list">
+                <h2>Season standings</h2>
+                <p>
+                  {online ? "Public league" : "Local demo • Simulated scores"}{" "}
+                  {month > 0 && " • Month " + month}
+                </p>
+                {!ranks.length && "No entries yet."}
+                {ranks.map((x) => (
+                  <button
+                    className="rank"
+                    key={x.id}
+                    onClick={() => go(0, x.id)}
+                  >
+                    <b>#{1 + ranks.findIndex((y) => y.points === x.points)}</b>
+                    <div>
+                      {x.name} {x.model && <em>AI</em>}
+                      <small>
+                        {x.n} correct · {x.wins.length} bingos
+                      </small>
+                    </div>
+                    <b>{x.points} pts</b>
+                    <ChevronRight />
+                  </button>
+                ))}
+                {final && (
+                  <button className="btn purple" onClick={finale}>
+                    Reveal champion
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="box list">
+                {[
+                  ...new Map(
+                    [...all.flatMap((c) => c.items), ...pool].map((x) => [
+                      key(x.text),
+                      x,
+                    ]),
+                  ).values(),
+                ].map((x) => (
+                  <button
+                    key={x.text}
+                    className="rank"
+                    disabled={me.locked || used(x) || !me.items.includes(null)}
+                    onClick={() => put(me.items.indexOf(null), x)}
+                  >
+                    <Icon s={x.icon} />
+                    <div>
+                      {x.text}
+                      <small>
+                        {
+                          all.filter((c) =>
+                            c.items.some((y) => key(y.text) === key(x.text)),
+                          ).length
+                        }{" "}
+                        players
+                      </small>
+                    </div>
+                    {used(x) ? (
+                      <Check />
+                    ) : !me.locked && me.items.includes(null) ? (
+                      <Plus />
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+          <aside>
+            <article className="box progress">
+              <div className="between">
+                <h2>{edit ? "Card progress" : card.name}</h2>
+                <b>{edit ? count + " / 24" : points + " pts"}</b>
+              </div>
+              <div className="track">
+                <div style={{ width: ((edit ? count : n) / 24) * 100 + "%" }} />
+              </div>
+              <p>
+                {edit
+                  ? count === 24
+                    ? "All set. Ready to lock it in?"
+                    : 24 - count + " more to go!"
+                  : n + " correct · " + wins.length + " bingos"}
+              </p>
+              {edit ? (
+                <button
+                  className="btn purple"
+                  onClick={() =>
+                    count < 24
+                      ? (go(), open(items.indexOf(null)))
+                      : show(
+                          online && !session ? "signin" : "lock",
+                          online && !session ? "" : me.name,
+                        )
+                  }
+                >
+                  {count === 24 ? (
+                    <>
+                      <LockKeyhole />
+                      Lock in card
+                    </>
+                  ) : (
+                    <>
+                      <Plus />
+                      Add prediction
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  className="btn purple"
+                  onClick={() => (final ? finale() : own ? go(1) : go())}
+                >
+                  {final
+                    ? "Reveal champion"
+                    : own
+                      ? "Leaderboard"
+                      : "Back to my card"}
+                  <ArrowRight />
+                </button>
+              )}
+              <div className="deadline">
+                <CalendarDays />
+                Cards lock 7 Jan 2027, 23:59 UTC
+              </div>
+            </article>
+            <article className="box rivals">
+              <h2>
+                <Bot />
+                AI rivals
+              </h2>
+              <p>
+                {online
+                  ? "Meet the competition."
+                  : "Can you beat the bots? Sample cards."}
+              </p>
+              {bots.map((x, i) => (
+                <button key={x.id} onClick={() => go(0, x.id)}>
+                  <Robot i={i} />
+                  {x.name}
+                  <ChevronRight />
+                </button>
+              ))}
+              {!bots.length && <small>Waiting for model submissions</small>}
+            </article>
+            {!online && (
+              <article className="box demo">
+                <h2>Season simulator</h2>
+                <p>
+                  {month
+                    ? "Month " + month + " of 12 • Fictional results"
+                    : "Try a year of fictional results."}
+                </p>
+                <div className="row">
+                  <button
+                    className="btn"
+                    onClick={() => simulate(month === 12 ? 0 : month + 1)}
+                  >
+                    {month === 12 ? "Rewind" : "Next month"}
+                  </button>
+                  <button
+                    className="btn yellow"
+                    onClick={() => {
+                      simulate(12);
+                      finale();
+                    }}
+                  >
+                    Finale
+                  </button>
+                </div>
+              </article>
+            )}
+          </aside>
+        </div>
+        <footer>
+          Called It! · 2027 &nbsp; / &nbsp; Icons by{" "}
+          <a href="https://github.com/twitter/twemoji">Twemoji</a> (CC BY 4.0)
+        </footer>
+      </main>
+      {modal && (
+        <div className="shade" onClick={() => !busy && show("")}>
+          <article
+            className="box dialog"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              aria-label="Close"
+              className="close"
+              disabled={busy}
+              onClick={() => show("")}
+            >
+              <X />
+            </button>
+            {modal === "edit" && (
+              <>
+                <h2>{selected ? "Edit prediction" : "Add prediction"}</h2>
+                <p>What will happen in 2027?</p>
+                <textarea
+                  autoFocus
+                  maxLength={120}
+                  value={input}
+                  onChange={(e) => I(e.target.value)}
+                  placeholder="Make a specific, verifiable call…"
+                />
+                <div className="icons">
+                  {pool.map((x) => (
+                    <button
+                      className={icon === x.icon ? "active" : ""}
+                      aria-label={x.icon}
+                      key={x.icon}
+                      onClick={() => E(x.icon)}
+                    >
+                      <Icon s={x.icon} />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    let x = choices()[0];
+                    E(x.icon);
+                    I(x.text);
+                  }}
+                >
+                  <Dices />
+                  Suggest one
+                </button>
+                {input.trim() &&
+                items.some(
+                  (x, i) => x && i !== pos && key(x.text) === key(input),
+                ) ? (
+                  <p>Already on your card</p>
+                ) : (
+                  <button
+                    disabled={input.trim().length < 4}
+                    className="btn purple"
+                    onClick={() => put(pos, { icon, text: input.trim() })}
+                  >
+                    Save prediction
+                  </button>
+                )}
+                {selected && (
+                  <button onClick={() => put(pos, null)}>
+                    <Trash2 />
+                    Remove
+                  </button>
+                )}
+              </>
+            )}
+            {modal === "status" && (
+              <>
+                <Icon s={selected.icon} />
+                <h2>{selected.text}</h2>
+                <em>{verdict?.status || "pending"}</em>
+                <p>{verdict?.reason || "Waiting for a monthly review."}</p>
+                {verdict?.sources?.map((link) => (
+                  <p key={link}>
+                    <a href={link} target="_blank" rel="noreferrer">
+                      {new URL(link).hostname}
+                    </a>
+                  </p>
+                ))}
+                {!own &&
+                  !me.locked &&
+                  !used(selected) &&
+                  me.items.includes(null) && (
+                    <button
+                      className="btn purple"
+                      onClick={() => put(me.items.indexOf(null), selected)}
+                    >
+                      Add to my card
+                    </button>
+                  )}
+              </>
+            )}
+            {modal === "profile" && (
+              <>
+                <h2>Player profile</h2>
+                <p>
+                  {online
+                    ? session?.user.email || "Sign in to submit a public card."
+                    : "Local players share this browser."}
+                </p>
+                {!me.locked && (
+                  <>
+                    <input
+                      maxLength={24}
+                      value={input}
+                      onChange={(e) => I(e.target.value)}
+                    />
+                    <button
+                      className="btn purple"
+                      disabled={!input.trim()}
+                      onClick={() => {
+                        M({ ...me, name: input.trim() });
+                        show("");
+                      }}
+                    >
+                      Save name
+                    </button>
+                  </>
+                )}
+                {online ? (
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      session
+                        ? task(async () => {
+                            await auth.signOut();
+                            location.reload();
+                          })
+                        : show("signin")
+                    }
+                  >
+                    {session ? "Sign out" : "Sign in"}
+                  </button>
+                ) : (
+                  <>
+                    {me.locked && (
+                      <button
+                        className="btn"
+                        onClick={() => {
+                          O([...others, me]);
+                          M({
+                            ...blank(),
+                            id: crypto.randomUUID(),
+                            name: "Player " + (others.length - 2),
+                            items: Array(24).fill(null),
+                          });
+                          U(null);
+                          go();
+                        }}
+                      >
+                        <Users />
+                        Add local player
+                      </button>
+                    )}
+                    <button onClick={() => show("reset")}>Reset demo</button>
+                  </>
+                )}
+              </>
+            )}
+            {modal === "signin" && (
+              <>
+                <h2>Sign in by email</h2>
+                <input
+                  type="email"
+                  value={input}
+                  placeholder="you@example.com"
+                  onChange={(e) => I(e.target.value)}
+                />
+                <button
+                  className="btn purple"
+                  disabled={busy}
+                  onClick={() =>
+                    task(async () => {
+                      let { error } = await auth.signInWithOtp({
+                        email: input,
+                        emailRedirectTo: location.origin,
+                        options: { emailRedirectTo: location.origin },
+                      });
+                      if (error) throw error;
+                      show("sent");
+                    })
+                  }
+                >
+                  Email magic link
+                </button>
+              </>
+            )}
+            {modal === "sent" && (
+              <p>Open the link in this browser, then lock your card.</p>
+            )}
+            {modal === "lock" && (
+              <>
+                <h2>Make it official?</h2>
+                <p>
+                  {online
+                    ? "Your name and predictions will be public. Predictions go to the AI referee for web checks."
+                    : "This demo stays on your device."}{" "}
+                  Once locked, the card cannot be edited.
+                </p>
+                <input
+                  value={input}
+                  maxLength={24}
+                  onChange={(e) => I(e.target.value)}
+                  placeholder="Display name"
+                />
+                <button
+                  disabled={!input.trim() || busy}
+                  className="btn purple"
+                  onClick={lock}
+                >
+                  Confirm & lock
+                </button>
+              </>
+            )}
+            {modal === "share" && (
+              <>
+                <h2>Share card</h2>
+                <textarea
+                  readOnly
+                  value={input}
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  className="btn purple"
+                  onClick={() =>
+                    task(async () => {
+                      await navigator.clipboard.writeText(input);
+                      show("copied");
+                    })
+                  }
+                >
+                  Copy
+                </button>
+              </>
+            )}
+            {modal === "copied" && <h2>Copied!</h2>}
+            {modal === "help" && (
+              <>
+                <h2>How to play</h2>
+                <p>
+                  Make 24 predictions. Lucky fill completes empty squares and
+                  Shuffle rearranges your picks. The centre star is always free.
+                </p>
+                <p>
+                  Lock in by 7 January. Only events from 8 January through 31
+                  December 2027 UTC count, so everyone gets the same start.
+                </p>
+                <p>
+                  Earn 10 points for a hit and 50 per completed row, column or
+                  diagonal. Ties share the crown.
+                </p>
+                <p>
+                  {online
+                    ? "The referee checks the web monthly. Tap a tile for sources."
+                    : "Use the season simulator to try scoring. Add another player from your profile after locking."}
+                </p>
+              </>
+            )}
+            {["clear", "reset"].includes(modal) && (
+              <>
+                <h2>
+                  {modal === "clear"
+                    ? "Clear all picks?"
+                    : "Erase all demo players?"}
+                </h2>
+                <button
+                  className="btn purple"
+                  onClick={() => {
+                    if (modal === "clear") change(Array(24).fill(null));
+                    else {
+                      M(blank());
+                      O(demoBots);
+                      simulate(0);
+                      U(null);
+                      go();
+                    }
+                  }}
+                >
+                  Confirm
+                </button>
+              </>
+            )}
+            {modal === "final" && (
+              <div className="champ">
+                <Icon s="🏆" />
+                <p>{!online && "SIMULATED · "}2027 CHAMPION</p>
+                <h1>
+                  {ranks
+                    .filter((x) => x.points === ranks[0].points)
+                    .map((x) => x.name)
+                    .join(" & ")}
+                </h1>
+                <h2>{ranks[0]?.points} points</h2>
+                <button className="btn purple" onClick={() => go(1)}>
+                  Full standings
+                </button>
+              </div>
+            )}
+            {err && <p role="alert">{err}</p>}
+          </article>
+        </div>
+      )}
+    </>
+  );
+}
