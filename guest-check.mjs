@@ -33,6 +33,10 @@ try {
   });
   await page.goto("http://127.0.0.1:3241");
   await page.getByText("Join the game →").waitFor();
+  assert.deepEqual(await page.locator("nav button").allTextContents(), [
+    "Standings",
+    "Explore",
+  ]);
   await page.goto("http://127.0.0.1:3241/?test=1#invite=" + "a".repeat(48));
   const click = (text) => page.getByText(text, { exact: true }).first().click();
   await click("Let’s play");
@@ -110,7 +114,12 @@ try {
   };
   await page.reload();
   await page.getByText("Locked", { exact: true }).waitFor();
-  await click("Reviews");
+  assert.deepEqual(await page.locator("nav button").allTextContents(), [
+    "My card",
+    "Leaderboard",
+    "Explore",
+  ]);
+  await page.goto("http://127.0.0.1:3241/?reviews=1");
   await page.getByLabel("Review month").selectOption("1");
   await page.getByText("Test evidence only").waitFor();
   await page.locator(".prior").getByText("Bold").waitFor();

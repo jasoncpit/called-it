@@ -18,7 +18,7 @@ export default function Visitors({
   const card = ranks.find((c) => c.id === view);
   const tabs = (
     <nav className="spectate">
-      {["Standings", "Explore", "Reviews"].map((t, i) => (
+      {["Standings", "Explore"].map((t, i) => (
         <button
           key={t}
           className={(page < 2 ? 0 : page - 1) === i ? "active" : ""}

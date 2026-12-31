@@ -89,7 +89,7 @@ function Robot({ i }) {
 const blank = () => ({ name: "Jason", items: draft(), id: "me" });
 const pop = () =>
   confetti({ particleCount: 120, spread: 90, disableForReducedMotion: true });
-const nav = ["My card", "Leaderboard", "Explore", "Reviews"];
+const nav = ["My card", "Leaderboard", "Explore"];
 export default function Game({ online = false }) {
   const [me, M] = state(() =>
       online
@@ -370,8 +370,8 @@ export default function Game({ online = false }) {
             Called It!
           </button>
           <nav>
-            {nav.slice(0, online ? 4 : 3).map((t, i) => {
-              let Tag = [Grid3X3, Trophy, Compass, CalendarDays][i];
+            {nav.map((t, i) => {
+              let Tag = [Grid3X3, Trophy, Compass][i];
               return (
                 <button
                   key={t}
@@ -404,7 +404,13 @@ export default function Game({ online = false }) {
           <div>
             <div className="row">
               <h1>
-                {page ? nav[page] : own ? "2027 Bingo" : card.name + "’s card"}
+                {page === 3
+                  ? "Monthly reviews"
+                  : page
+                    ? nav[page]
+                    : own
+                      ? "2027 Bingo"
+                      : card.name + "’s card"}
               </h1>
               {!page && <em>{edit ? "Draft" : card.model || "Locked"}</em>}
             </div>
