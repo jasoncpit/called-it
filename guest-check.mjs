@@ -113,6 +113,11 @@ try {
     model: "Fixture",
   };
   await page.reload();
+  await page.locator(".chips").getByText("Wild").waitFor();
+  assert.equal(await page.locator(".chips [aria-pressed=true]").innerText(), "Wild");
+  await page.goBack();
+  await page.getByText("Season standings").waitFor();
+  await click("My card");
   await page.getByText("Locked", { exact: true }).waitFor();
   assert.deepEqual(await page.locator("nav button").allTextContents(), [
     "My card",

@@ -3,7 +3,7 @@ import { ArrowRight, ChevronRight, Dices } from "lucide-react";
 import { pool, shuffle } from "../lib/game";
 import { estimate, tiers } from "../lib/tier";
 import icons from "../lib/icons.json";
-export default function Intro({ finish, Star, online }) {
+export default function Intro({ finish, Star, online, rivalCount }) {
   const [step, next] = useState(false),
     [name, N] = useState(""),
     [picks, Q] = useState([pool[38], pool[2], pool[9]]);
@@ -55,7 +55,7 @@ export default function Intro({ finish, Star, online }) {
               Called<span> It!</span>
             </h1>
             <p>
-              Pick 24 predictions. Race your friends and four AI rivals to five
+              Pick 24 predictions. Race your friends and {rivalCount} AI rivals to five
               in a row.
             </p>
             <button className="btn purple" onClick={() => next(true)}>

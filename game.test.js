@@ -252,3 +252,22 @@ test("risk standings use frozen labels, count only settled calls for accuracy an
   });
   assert.equal(score(items.concat(Array(18).fill(null)), results).points, 30);
 });
+
+import { eventKey } from "./lib/events.js";
+import groups from "./lib/equivalents.json" with { type: "json" };
+import { readFileSync } from "node:fs";
+test("review aliases match the database and preserve material differences", () => {
+  const sql = readFileSync(new URL("./supabase/migrations/202612310011_shared_verdicts.sql", import.meta.url), "utf8");
+  assert.deepEqual(JSON.parse(sql.split("$groups$")[1]), groups);
+  for (const group of groups) assert.equal(new Set(group.map(eventKey)).size, 1);
+  for (const [a,b] of [
+    ["Bitcoin closes above $150,000 at least once in 2027","Bitcoin price exceeds $150,000"],
+    ["Bitcoin price exceeds $150,000","Bitcoin trades above $150,000 on Coinbase in 2027"],
+    ["Bitcoin price exceeds $150,000","Bitcoin price exceeds $180,000"],
+    ["Launch by June","Launch by September"],
+    ["Team wins","Team does not win"]
+  ]) assert.notEqual(eventKey(a),eventKey(b));
+  assert.equal(eventKey("  SPAIN  win the 2027 Women’s World Cup!"),eventKey("Spain wins the 2027 FIFA women’s world cup in Brazil"));
+  const board = pool.slice(0,22).concat(groups[0].slice(0,2).map(text => ({text,icon:"🏆"})));
+  assert.equal(items.safeParse(board).success,false);
+});

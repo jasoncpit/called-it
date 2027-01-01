@@ -70,10 +70,17 @@ function matches(x, q) {
   ).includes(key(q));
 }
 export function Gallery({ cards, results, me, put, used }) {
-  const [q, set] = useState(""),
-    [tier, T] = useState("All"),
-    [who, W] = useState(""),
+  const [saved] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("gallery")) || {}; }
+    catch { return {}; }
+  });
+  const [q, set] = useState(saved.q || ""),
+    [tier, T] = useState(saved.tier || "All"),
+    [who, W] = useState(saved.who === "ideas" || cards.some(c => c.id === saved.who) ? saved.who : ""),
     [limit, L] = useState(24);
+  useEffect(() => {
+    try { sessionStorage.setItem("gallery", JSON.stringify({ q, tier, who })); } catch {}
+  }, [q, tier, who]);
   const items = [...collect(cards).values()]
     .map((x) => ({
       ...x,

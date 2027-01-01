@@ -20,7 +20,7 @@ async function handle(req) {
         .object({ items, name: z.string().trim().min(1).max(24) })
         .safeParse(await req.json().catch(() => null));
       if (!card.success)
-        return new Response("Invalid name or predictions.", { status: 400 });
+        return new Response("Check your name and use 24 distinct predictions.", { status: 400 });
       info = await call("submit", card.data);
       if (info.error)
         return new Response(

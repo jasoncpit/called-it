@@ -4,10 +4,9 @@ import React from "react";
 import { key } from "../lib/game";
 export default function Visitors({
   page,
-  P,
+  go,
   ranks,
   view,
-  V,
   err,
   busy,
   enter,
@@ -23,9 +22,7 @@ export default function Visitors({
           key={t}
           className={(page < 2 ? 0 : page - 1) === i ? "active" : ""}
           onClick={() => {
-            V("");
-            P(i ? i + 1 : 0);
-            window.scrollTo(0, 0);
+            go(i ? 2 : 0);
           }}
         >
           {t}
@@ -87,10 +84,11 @@ export default function Visitors({
         )}
         {card ? (
           <>
-            <button className="btn" onClick={() => V("")}>
+            <button className="btn" onClick={() => go()}>
               ← Standings
             </button>
             <h2>{card.name}</h2>
+            <p>{card.n} correct · {card.wins.length} bingos · {card.points} pts</p>
             {card.items.map((x) => (
               <p key={x.text}>
                 {x.icon} {x.text}{" "}
@@ -103,6 +101,14 @@ export default function Visitors({
                     </b> · {x.rating.reason}
                   </>
                 )}
+                {results[key(x.text)] && (
+                  <>
+                    <br />{results[key(x.text)].reason}
+                    {results[key(x.text)].sources?.filter(link => link.startsWith("https://") && URL.canParse(link)).map(link =>
+                      <a key={link} href={link} target="_blank" rel="noreferrer"> {new URL(link).hostname}</a>
+                    )}
+                  </>
+                )}
               </p>
             ))}
           </>
@@ -110,7 +116,7 @@ export default function Visitors({
           <>
             <h2>Season standings</h2>
             {ranks.map((c) => (
-              <button key={c.id} className="rank" onClick={() => V(c.id)}>
+              <button key={c.id} className="rank" onClick={() => go(0, c.id)}>
                 <div>
                   {c.name}
                   {c.model && <em> AI</em>}
@@ -121,7 +127,7 @@ export default function Visitors({
                 <b>{c.points} pts</b>
               </button>
             ))}
-            <Risk ranks={ranks} results={results} open={V} />
+            <Risk ranks={ranks} results={results} open={(id) => go(0, id)} />
           </>
         )}
       </section>

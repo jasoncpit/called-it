@@ -1,3 +1,4 @@
+import { eventKey } from "../lib/events.js";
 import { Gallery, Reviews } from "./Discover";
 import Risk from "./Risk";
 import { Editor, Mix, classify } from "./Bet";
@@ -118,7 +119,19 @@ export default function Game({ online = false }) {
     I(t);
     F("");
   }
+  function restorePage() {
+    const query = new URLSearchParams(location.search);
+    const target = query.has("reviews") ? 3 : query.has("explore") ? 2 : query.has("standings") ? 1 : 0;
+    P(target);
+    V(query.get("card") || "");
+    show("");
+    if (target || query.has("card")) setIntro(false);
+  }
   function go(p = 0, id = "") {
+    if (online) {
+      const url = location.pathname + (id ? "?card=" + encodeURIComponent(id) : p === 1 ? "?standings=1" : p === 2 ? "?explore=1" : "");
+      if (url !== location.pathname + location.search) history.pushState(null, "", url);
+    }
     P(p);
     V(id);
     show("");
@@ -137,7 +150,7 @@ export default function Game({ online = false }) {
   const ranks = all
     .map((c) => ({ ...c, ...score(c.items, results) }))
     .sort((a, b) => b.points - a.points);
-  const used = (x) => me.items.some((y) => y && key(y.text) === key(x.text));
+  const used = (x) => me.items.some((y) => y && eventKey(y.text) === eventKey(x.text));
   const choices = () => shuffle([...pool, ...markets].filter((x) => !used(x)));
   function change(a) {
     U(me.items);
@@ -203,8 +216,14 @@ export default function Game({ online = false }) {
     allow(data.allowed);
     if (invite && !data.allowed)
       F("That invitation is invalid, expired or already used.");
-    if (invite && data.allowed)
-      history.replaceState(null, "", location.pathname + location.search);
+    if (invite && data.allowed) {
+      history.replaceState(null, "", location.pathname);
+      P(0);
+      V("");
+      try {
+        if (!data.mine && !localStorage.getItem(store + "-seen")) setIntro(true);
+      } catch {}
+    }
     O(data.others);
     R(data.results);
     Z(data.final);
@@ -232,27 +251,18 @@ export default function Game({ online = false }) {
     A(true);
     if (online)
       task(async () => {
-        await sync(
-          null,
-          new URLSearchParams(location.hash.slice(1)).get("invite"),
-        );
-        const query = new URLSearchParams(location.search);
-        if (query.has("standings")) P(1);
-        if (query.has("explore")) {
-          P(2);
-          setIntro(false);
-        }
-        if (query.has("reviews")) {
-          P(3);
-          setIntro(false);
-        }
-        V(new URLSearchParams(location.search).get("card"));
+        restorePage();
+        await sync(null, new URLSearchParams(location.hash.slice(1)).get("invite"));
       });
     const listener = (e) => {
       if (e.key === "Escape") show("");
     };
     window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    if (online) window.addEventListener("popstate", restorePage);
+    return () => {
+      window.removeEventListener("keydown", listener);
+      window.removeEventListener("popstate", restorePage);
+    };
   }, []);
   useEffect(() => {
     if (ready && allowed && !intro)
@@ -276,7 +286,7 @@ export default function Game({ online = false }) {
       } catch {
         F("Storage unavailable. Changes last for this session only.");
       }
-  }, [me, others, ready, month, intro]);
+  }, [me, others, ready, month, intro, allowed]);
   function lock() {
     task(async () => {
       let c = { ...me, name: input.trim(), locked: true };
@@ -325,7 +335,7 @@ export default function Game({ online = false }) {
   if (!allowed)
     return (
       <Visitors
-        {...{ ranks, view, V, err, busy, final, award, results, page, P }}
+        {...{ ranks, view, go, err, busy, final, award, results, page }}
         enter={(code) => task(() => sync(null, code))}
       />
     );
@@ -334,6 +344,7 @@ export default function Game({ online = false }) {
       <Intro
         online={online}
         Star={Star}
+        rivalCount={bots.length}
         finish={(name, pick) => {
           if (pick && !me.locked) {
             let a = Array(24).fill(null);
@@ -418,7 +429,7 @@ export default function Game({ online = false }) {
               {page === 1
                 ? "10 points per hit. 50 more for every bingo."
                 : page === 2
-                  ? "See what others picked and borrow a prediction."
+                  ? (me.locked ? "See what everyone picked." : "See what others picked and borrow a prediction.")
                   : page === 3
                     ? "Monthly decisions, reasoning and evidence."
                     : edit
@@ -577,7 +588,7 @@ export default function Game({ online = false }) {
                   )}
                   <small>
                     {online
-                      ? me.locked
+                      ? card.locked
                         ? "Synced"
                         : "Local draft"
                       : "Local demo • Sample opponents"}

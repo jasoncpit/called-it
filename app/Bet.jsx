@@ -1,3 +1,4 @@
+import { eventKey } from "../lib/events.js";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import {
@@ -56,7 +57,7 @@ export function Editor({
     [waiting, wait] = useState(false);
   let text = input.trim(),
     id = key(text),
-    duplicate = items.some((x, i) => x && i !== pos && key(x.text) === id),
+    duplicate = items.some((x, i) => x && i !== pos && eventKey(x.text) === eventKey(text)),
     valid = text.length >= 4 && !duplicate;
   useEffect(() => {
     set(null);
